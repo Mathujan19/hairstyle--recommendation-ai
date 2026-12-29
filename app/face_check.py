@@ -1,6 +1,5 @@
 """Photo quality and face checks. This is face DETECTION, never recognition."""
 import math
-from functools import lru_cache
 
 import cv2
 import mediapipe as mp
@@ -14,21 +13,14 @@ NOSE, FOREHEAD, CHIN = 1, 10, 152
 CHEEK_L, CHEEK_R, JAW_L, JAW_R, EYE_L, EYE_R = 234, 454, 172, 397, 33, 263
 
 
-@lru_cache
-def _landmarker(model_path: str):
-    vision = mp.tasks.vision
-    options = vision.FaceLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=model_path),
-        running_mode=vision.RunningMode.IMAGE,
-        num_faces=2,  # 2 is enough to reject group photos
-    )
-    return vision.FaceLandmarker.create_from_options(options)
-
-
-def detect(image_bgr: np.ndarray, model_path: str) -> list:
+def detect(image_bgr: np.ndarray) -> list:
+    """Return up to 2 faces, each a list of 468 landmarks. The model ships with mediapipe."""
     rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
-    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-    return _landmarker(model_path).detect(mp_image).face_landmarks
+    with mp.solutions.face_mesh.FaceMesh(
+            static_image_mode=True, max_num_faces=2,
+            min_detection_confidence=0.5) as mesh:
+        found = mesh.process(rgb).multi_face_landmarks
+    return [face.landmark for face in found or []]
 
 
 def decode(data: bytes):
@@ -39,7 +31,7 @@ def decode(data: bytes):
 
 def check(image: np.ndarray, s: Settings) -> FaceCheck:
     height, width = image.shape[:2]
-    faces = detect(image, s.model_path)
+    faces = detect(image)
     if not faces:
         return FaceCheck(ok=False, reason="No face found. Use a clear front photo.")
     if len(faces) > 1:

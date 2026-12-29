@@ -86,3 +86,17 @@ def test_ai_failure_is_502(faces, monkeypatch):
     monkeypatch.setattr(gemini, "try_on", boom)
     result = client.post("/try-on", files=jpeg(), headers=KEY, data={"style": "Crop"})
     assert result.status_code == 502
+
+
+def test_home_page():
+    assert "Hairstyle AI" in client.get("/").text
+
+
+def test_missing_gemini_key_is_503(faces):
+    faces(fake_face())
+    SETTINGS.gemini_api_key = ""
+    try:
+        result = client.post("/analyze", files=jpeg(), headers=KEY)
+    finally:
+        SETTINGS.gemini_api_key = "g"
+    assert result.status_code == 503

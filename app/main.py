@@ -1,8 +1,10 @@
 import logging
 import secrets
+from pathlib import Path
 
 import cv2
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import TypeAdapter, ValidationError
 
 from . import face_check, gemini
@@ -36,11 +38,21 @@ def load(photo: UploadFile, s: Settings):
     return image, jpeg
 
 
+def need_gemini(s: Settings):
+    if not s.gemini_api_key:
+        raise HTTPException(503, "GEMINI_API_KEY is not set in .env")
+
+
 def checked(image, s: Settings) -> FaceCheck:
     result = face_check.check(image, s)
     if not result.ok:
         raise HTTPException(422, result.reason)
     return result
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")
@@ -63,10 +75,11 @@ def analyze(photo: UploadFile = File(...), services: str = Form("[]"),
         raise HTTPException(400, 'services must be JSON like [{"id":"1","name":"Cut"}]')
     image, jpeg = load(photo, s)
     face = checked(image, s)
+    need_gemini(s)
     try:
         return gemini.analyze(jpeg, service_list, preference, face.hints, s)
     except Exception as error:
-        log.error("analysis failed: %s", type(error).__name__)
+        log.error("analysis failed: %s: %.300s", type(error).__name__, error)
         raise HTTPException(502, "AI service unavailable. No credit should be used.")
 
 
@@ -75,9 +88,10 @@ def try_on(photo: UploadFile = File(...), style: str = Form(...),
            s: Settings = Depends(get_settings)):
     image, jpeg = load(photo, s)
     checked(image, s)
+    need_gemini(s)
     try:
         mime_type, data = gemini.try_on(jpeg, style, s)
     except Exception as error:
-        log.error("try-on failed: %s", type(error).__name__)
+        log.error("try-on failed: %s: %.300s", type(error).__name__, error)
         raise HTTPException(502, "AI service unavailable. No credit should be used.")
     return {"mimeType": mime_type, "imageBase64": data}

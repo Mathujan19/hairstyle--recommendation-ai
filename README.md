@@ -5,15 +5,15 @@ asks Gemini for hairstyle suggestions, and can preview one style.
 
 Flutter -> NestJS (login, credits) -> this service -> Gemini
 
-## Run locally (Python 3.12)
-    python -m venv .venv
-    source .venv/bin/activate        # Windows: .venv\Scripts\activate
-    pip install -r requirements-dev.txt
-    mkdir models
-    curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
-    cp .env.example .env             # fill in both keys
-    uvicorn app.main:app --reload    # open http://localhost:8000/docs
-    python -m pytest
+## Run (Python 3.12)
+    python run.py          # Windows: py -3.12 run.py
+
+The first run installs everything and creates `.env`. Add your Gemini key to
+`GEMINI_API_KEY`, run it again and open http://localhost:8000. Paste the
+`SERVICE_API_KEY` value from `.env` into the page.
+
+Tests: `.venv/bin/python -m pip install -r requirements-dev.txt`, then
+`.venv/bin/python -m pytest` (Windows: `.venv\\Scripts\\python`).
 
 ## API (send header X-API-Key)
 | Route | Input (multipart) |
